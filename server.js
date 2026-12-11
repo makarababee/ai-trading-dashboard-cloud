@@ -271,7 +271,7 @@ async function callAI(market) {
   const prompt = "Analyze this market snapshot. Return JSON only: " +
     '{"signal":"BUY|SELL|HOLD","confidence":0-1,"reason":"short reason"}';
   const headers = { "Content-Type": "application/json" };
-  if (AI_API_KEY && AI_API_KEY !== "public") headers.Authorization = `Bearer ${AI_API_KEY}`;
+  if (AI_API_KEY) headers.Authorization = `Bearer ${AI_API_KEY}`;
   const response = await fetchJson(AI_API_URL, {
     method: "POST",
     headers,
