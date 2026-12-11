@@ -289,6 +289,25 @@ async function callAI(market) {
   if (!content) throw new Error("AI provider returned no content");
   return parseAIResponse(content);
 }
+function fallbackAnalysis(market) {
+  const history = Array.isArray(market.history) ? market.history : [];
+  const recent = history.slice(-5);
+  const previous = history.slice(-10, -5);
+  const recentAverage = recent.length ?
+    recent.reduce((sum, item) => sum + item.close, 0) / recent.length : market.price;
+  const previousAverage = previous.length ?
+    previous.reduce((sum, item) => sum + item.close, 0) / previous.length : market.price;
+  const momentum = recentAverage - previousAverage;
+  const threshold = Math.max(0.0001, market.price * 0.00005);
+  let signal = "HOLD";
+  if (momentum > threshold) signal = "BUY";
+  if (momentum < -threshold) signal = "SELL";
+  return {
+    signal,
+    confidence: signal === "HOLD" ? 0.55 : 0.62,
+    reason: `Rule-based fallback (${signal === "HOLD" ? "no clear momentum" : `${signal} momentum`}).`
+  };
+}
 function queueOrderForSignal(signal) {
   const id = crypto.randomUUID();
   queue.push({ id, signal, symbol: settings.symbol, lot: settings.lot,
@@ -301,7 +320,15 @@ async function analyzeMarket(queueOrder = false) {
   if (!AI_CONFIGURED) throw new Error("AI API is not configured");
   try {
     const market = await fetchMarket();
-    const ai = await callAI(market);
+    let ai;
+    let providerError = "";
+    try {
+      ai = await callAI(market);
+    } catch (error) {
+      providerError = String(error.message || error).slice(0, 300);
+      ai = fallbackAnalysis(market);
+      ai.reason = `AI provider unavailable (${providerError}); ${ai.reason}`;
+    }
     const result = { ...ai, market, analyzedAt: new Date().toISOString(), queued: false };
     lastAIAnalysis = result;
     aiLastError = "";
