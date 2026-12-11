@@ -1,6 +1,6 @@
 let token = sessionStorage.getItem("td_token") || "";
 let liveTradingAllowed=false;
-const DEFAULT_SERVER_URL="https://ai-trading-dashboard.onrender.com";
+const DEFAULT_SERVER_URL="https://ai-trading-dashboard-cloud.onrender.com";
 const LEGACY_TUNNEL_HOST=".trycloudflare.com";
 const $ = id => document.getElementById(id);
 function normalizeServerUrl(value){
