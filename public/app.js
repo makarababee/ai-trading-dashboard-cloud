@@ -1,5 +1,6 @@
 let token = sessionStorage.getItem("td_token") || "";
 let liveTradingAllowed=false;
+let demoTradingAllowed=false;
 const DEFAULT_SERVER_URL="https://ai-trading-dashboard-cloud.onrender.com";
 const LEGACY_TUNNEL_HOST=".trycloudflare.com";
 const $ = id => document.getElementById(id);
@@ -123,15 +124,17 @@ async function refresh() {
   try {
     const [s,l,a]=await Promise.all([api("/api/status"),api("/api/logs"),api("/api/ai/status")]);
     $("serverStatus").textContent="Online"; $("bridgeStatus").textContent=s.mt5Bridge;
-    $("queueStatus").textContent=s.queuedOrders; $("modeStatus").textContent=s.liveTradingAllowed?"LIVE ENABLED":"DEMO ONLY";
+    $("queueStatus").textContent=s.queuedOrders; $("modeStatus").textContent=s.liveTradingAllowed?"LIVE ENABLED":s.demoTradingAllowed?"DEMO TRADING":"DEMO ONLY";
     $("autoBtn").textContent=`Auto mode: ${s.autoEnabled?"ON":"OFF"}`;
     $("autoBtn").className=s.autoEnabled?"danger":"secondary";
     liveTradingAllowed=s.liveTradingAllowed;
+    demoTradingAllowed=s.demoTradingAllowed;
     $("aiStatus").textContent=a.configured?(a.marketFeedConfigured||a.marketSource==="mt5_bridge"?"Configured":"Market feed missing"):"AI API missing";
     $("aiSignal").textContent=a.lastAnalysis?`${a.lastAnalysis.signal} (${Math.round(a.lastAnalysis.confidence*100)}%)`:"—";
     $("aiReason").textContent=a.lastAnalysis?a.lastAnalysis.reason:(a.lastError||"No analysis yet");
     $("logs").innerHTML=l.map(x=>`<div>${new Date(x.time).toLocaleString()} — ${escapeHtml(x.message)}</div>`).join("") || "មិនទាន់មានទិន្នន័យ";
-    $("buyBtn").disabled=!s.liveTradingAllowed; $("sellBtn").disabled=!s.liveTradingAllowed;
+    $("buyBtn").disabled=!s.liveTradingAllowed&&!s.demoTradingAllowed;
+    $("sellBtn").disabled=!s.liveTradingAllowed&&!s.demoTradingAllowed;
   } catch(e){$("serverStatus").textContent="Offline";}
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
