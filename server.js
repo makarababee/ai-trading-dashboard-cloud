@@ -5,6 +5,7 @@ const crypto = require("crypto");
 const path = require("path");
 const fs = require("fs");
 const nodemailer = require("nodemailer");
+const { Pool } = require("pg");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -12,6 +13,7 @@ const ACCESS_CODE = process.env.ACCESS_CODE || "";
 const LOGIN_USERNAME = process.env.LOGIN_USERNAME || "admin";
 const BRIDGE_TOKEN = process.env.BRIDGE_TOKEN || "";
 const ALLOW_LIVE_TRADING = process.env.ALLOW_LIVE_TRADING === "true";
+const DEMO_TRADING_ENABLED = process.env.DEMO_TRADING_ENABLED !== "false";
 const ALLOW_AI_LIVE_TRADING = process.env.ALLOW_AI_LIVE_TRADING === "true";
 const AI_API_URL = process.env.AI_API_URL || "";
 const AI_API_KEY = process.env.AI_API_KEY || "";
@@ -33,6 +35,11 @@ const SMTP_FROM = process.env.SMTP_FROM || SMTP_USER;
 const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID || "";
 const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN || "";
 const TWILIO_FROM = process.env.TWILIO_FROM || "";
+const DATABASE_URL = process.env.DATABASE_URL || "";
+const accountPool = DATABASE_URL ? new Pool({
+  connectionString: DATABASE_URL,
+  ssl: process.env.DATABASE_SSL !== "false" ? { rejectUnauthorized: false } : undefined
+}) : null;
 const SMTP_CONFIGURED = Boolean(
   SMTP_USER && SMTP_PASS &&
   !SMTP_USER.includes("your-gmail") &&
@@ -79,7 +86,13 @@ let lastAIAnalysis = null;
 let aiLastError = "";
 let lastAIOrderAt = 0;
 
-function loadAccounts() {
+async function loadAccounts() {
+  if (accountPool) {
+    const result = await accountPool.query(
+      "SELECT identifier, type, password_hash AS \"passwordHash\", salt, created_at AS \"createdAt\", updated_at AS \"updatedAt\" FROM accounts"
+    );
+    return result.rows;
+  }
   fs.mkdirSync(DATA_DIR, { recursive: true });
   if (!fs.existsSync(ACCOUNTS_FILE)) {
     fs.writeFileSync(ACCOUNTS_FILE, "[]\n", "utf8");
@@ -88,10 +101,49 @@ function loadAccounts() {
   if (!Array.isArray(parsed)) throw new Error("Invalid accounts database");
   return parsed;
 }
-function saveAccounts(accounts) {
+async function saveAccounts(accounts) {
+  if (accountPool) {
+    const client = await accountPool.connect();
+    try {
+      await client.query("BEGIN");
+      for (const account of accounts) {
+        await client.query(
+          `INSERT INTO accounts (identifier, type, password_hash, salt, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT (identifier) DO UPDATE SET
+             type = EXCLUDED.type,
+             password_hash = EXCLUDED.password_hash,
+             salt = EXCLUDED.salt,
+             updated_at = EXCLUDED.updated_at`,
+          [account.identifier, account.type, account.passwordHash, account.salt,
+            account.createdAt, account.updatedAt || account.createdAt]
+        );
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+    return;
+  }
   const temp = `${ACCOUNTS_FILE}.tmp`;
   fs.writeFileSync(temp, JSON.stringify(accounts, null, 2), "utf8");
   fs.renameSync(temp, ACCOUNTS_FILE);
+}
+async function ensureAccountStorage() {
+  if (!accountPool) return;
+  await accountPool.query(`
+    CREATE TABLE IF NOT EXISTS accounts (
+      identifier TEXT PRIMARY KEY,
+      type TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      salt TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL,
+      updated_at TIMESTAMPTZ
+    )
+  `);
 }
 function normalizeIdentifier(value) {
   const input = String(value || "").trim();
@@ -346,13 +398,13 @@ async function analyzeMarket(queueOrder = false) {
   }
 }
 
-app.post("/api/login", loginRateLimit, (req, res) => {
+app.post("/api/login", loginRateLimit, async (req, res) => {
   const identifierInput = req.body && (req.body.identifier || req.body.username);
   const password = req.body && (req.body.password || req.body.code);
   let account = null;
   try {
     const identifier = normalizeIdentifier(identifierInput);
-    account = loadAccounts().find(item => item.identifier === identifier.value);
+    account = (await loadAccounts()).find(item => item.identifier === identifier.value);
   } catch {
     account = null;
   }
@@ -364,12 +416,12 @@ app.post("/api/login", loginRateLimit, (req, res) => {
   log("Dashboard login");
   res.json({ token, expiresIn: 43200 });
 });
-app.post("/api/account/register", loginRateLimit, (req, res) => {
+app.post("/api/account/register", loginRateLimit, async (req, res) => {
   try {
     const identifier = normalizeIdentifier(req.body && req.body.identifier);
     const password = String(req.body && req.body.password || "");
     if (password.length < 8) return res.status(400).json({ error: "Password must be at least 8 characters" });
-    const accounts = loadAccounts();
+    const accounts = await loadAccounts();
     if (accounts.some(item => item.identifier === identifier.value))
       return res.status(409).json({ error: "An account already exists for this email/phone" });
     const passwordData = hashPassword(password);
@@ -380,7 +432,7 @@ app.post("/api/account/register", loginRateLimit, (req, res) => {
       salt: passwordData.salt,
       createdAt: new Date().toISOString()
     });
-    saveAccounts(accounts);
+    await saveAccounts(accounts);
     log(`Account created: ${identifier.type}`);
     res.status(201).json({ ok: true });
   } catch (error) {
@@ -390,7 +442,7 @@ app.post("/api/account/register", loginRateLimit, (req, res) => {
 app.post("/api/account/reset/request", loginRateLimit, async (req, res) => {
   try {
     const identifier = normalizeIdentifier(req.body && req.body.identifier);
-    const account = loadAccounts().find(item => item.identifier === identifier.value);
+    const account = (await loadAccounts()).find(item => item.identifier === identifier.value);
     if (account) {
       const code = createResetCode(identifier.value);
       await sendVerificationCode(identifier, code);
@@ -400,7 +452,7 @@ app.post("/api/account/reset/request", loginRateLimit, async (req, res) => {
     res.status(503).json({ error: error.message });
   }
 });
-app.post("/api/account/reset/confirm", loginRateLimit, (req, res) => {
+app.post("/api/account/reset/confirm", loginRateLimit, async (req, res) => {
   try {
     const identifier = normalizeIdentifier(req.body && req.body.identifier);
     const code = String(req.body && req.body.code || "");
@@ -414,14 +466,14 @@ app.post("/api/account/reset/confirm", loginRateLimit, (req, res) => {
     if (!safeEqual(codeHash, request.codeHash))
       return res.status(400).json({ error: "Verification code is incorrect" });
     if (password.length < 8) return res.status(400).json({ error: "Password must be at least 8 characters" });
-    const accounts = loadAccounts();
+    const accounts = await loadAccounts();
     const account = accounts.find(item => item.identifier === identifier.value);
     if (!account) return res.status(400).json({ error: "Account not found" });
     const passwordData = hashPassword(password);
     account.passwordHash = passwordData.hash;
     account.salt = passwordData.salt;
     account.updatedAt = new Date().toISOString();
-    saveAccounts(accounts);
+    await saveAccounts(accounts);
     resetRequests.delete(identifier.value);
     log("Password reset completed");
     res.json({ ok: true });
@@ -431,6 +483,7 @@ app.post("/api/account/reset/confirm", loginRateLimit, (req, res) => {
 });
 app.get("/api/status", auth, (req, res) => res.json({
   online: true, autoEnabled, liveTradingAllowed: ALLOW_LIVE_TRADING,
+  demoTradingAllowed: DEMO_TRADING_ENABLED,
   mt5Bridge: lastBridgeSeenAt && Date.now() - lastBridgeSeenAt < 15000 ? "connected" : "waiting_for_terminal",
   queuedOrders: queue.length,
   aiConfigured: AI_CONFIGURED, aiLiveAllowed: ALLOW_AI_LIVE_TRADING,
@@ -463,13 +516,15 @@ app.post("/api/order", auth, (req, res) => {
   if (ALLOW_LIVE_TRADING && !confirmLive)
     return res.status(400).json({ error: "ត្រូវបញ្ជាក់ថាអាចទទួលហានិភ័យនៃគណនីពិត" });
   if (!["BUY", "SELL"].includes(signal)) return res.status(400).json({ error: "Signal must be BUY or SELL" });
-  if (!ALLOW_LIVE_TRADING) {
-    // The server is intentionally configured as demo-only by default.
-    log(`Blocked order request (${signal}): live trading disabled`);
-    return res.status(403).json({ error: "ការបញ្ជាទិញត្រូវបានបិទ។ កំណត់ ALLOW_LIVE_TRADING តែបន្ទាប់ពីសាកល្បង និងពិនិត្យសុវត្ថិភាព។" });
-  }
+  if (!ALLOW_LIVE_TRADING && !DEMO_TRADING_ENABLED)
+    return res.status(403).json({ error: "Demo trading is disabled" });
   const id = queueOrderForSignal(signal);
-  res.json({ ok: true, id, message: "Order queued for MT5 bridge" });
+  res.json({
+    ok: true,
+    id,
+    mode: ALLOW_LIVE_TRADING ? "live" : "demo",
+    message: ALLOW_LIVE_TRADING ? "Order queued for MT5 bridge" : "Demo order queued for MT5 bridge"
+  });
 });
 app.get("/api/ai/status", auth, (req, res) => res.json({
   configured: AI_CONFIGURED,
@@ -523,7 +578,14 @@ if (AI_CONFIGURED && AI_POLL_SECONDS > 0) {
   }, AI_POLL_SECONDS * 1000);
 }
 
-app.listen(PORT, process.env.HOST || "0.0.0.0", () => {
-  console.log(`Dashboard listening on http://localhost:${PORT}`);
-  console.log("Keep this server private; use HTTPS and a firewall before remote access.");
-});
+ensureAccountStorage()
+  .then(() => {
+    app.listen(PORT, process.env.HOST || "0.0.0.0", () => {
+      console.log(`Dashboard listening on http://localhost:${PORT}`);
+      console.log("Keep this server private; use HTTPS and a firewall before remote access.");
+    });
+  })
+  .catch(error => {
+    console.error("Account storage initialization failed:", error.message);
+    process.exit(1);
+  });

@@ -27,6 +27,8 @@ services:
         sync: false
       - key: ALLOW_LIVE_TRADING
         value: "false"
+      - key: DEMO_TRADING_ENABLED
+        value: "true"
       - key: ALLOW_AI_LIVE_TRADING
         value: "false"
       - key: AI_AUTO_ENABLED
@@ -37,3 +39,5 @@ services:
         value: "60"
       - key: AI_COOLDOWN_SECONDS
         value: "60"
+      - key: DATABASE_URL
+        sync: false
