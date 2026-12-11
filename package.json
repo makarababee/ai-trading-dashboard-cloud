@@ -1,0 +1,35 @@
+{
+  "name": "ai-trading-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cross-device trading dashboard with authenticated backend and MT5 bridge starter",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "cap:sync": "npx cap sync",
+    "android:add": "npx cap add android",
+    "android:open": "npx cap open android",
+    "android:build": "npm run cap:sync && cd android && gradlew.bat assembleDebug",
+    "ios:add": "npx cap add ios",
+    "ios:open": "npx cap open ios",
+    "ios:build": "npm run cap:sync && cd ios/App && xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -archivePath build/App.xcarchive archive"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "nodemailer": "^10.6.6",
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/ios": "^7.4.3"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
+  },
+  "overrides": {
+    "tar": "8.0.2"
+  }
+}

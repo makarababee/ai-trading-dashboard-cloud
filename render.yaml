@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: ai-trading-dashboard
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: LOGIN_USERNAME
+        sync: false
+      - key: ACCESS_CODE
+        sync: false
+      - key: BRIDGE_TOKEN
+        sync: false
+      - key: AI_API_URL
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        sync: false
+      - key: MARKET_FEED_URL
+        sync: false
+      - key: MARKET_FEED_TOKEN
+        sync: false
+      - key: ALLOW_LIVE_TRADING
+        value: "false"
+      - key: ALLOW_AI_LIVE_TRADING
+        value: "false"
+      - key: AI_AUTO_ENABLED
+        value: "false"
+      - key: AI_MIN_CONFIDENCE
+        value: "0.70"
+      - key: AI_POLL_SECONDS
+        value: "60"
+      - key: AI_COOLDOWN_SECONDS
+        value: "60"

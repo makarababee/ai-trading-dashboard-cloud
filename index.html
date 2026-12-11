@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="km">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f172a"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Trading Dashboard"><title>Trading Control Dashboard</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="app-header">
+<div class="brand-mark" aria-hidden="true">
+<svg viewBox="0 0 48 48"><path d="M24 3 42 13v22L24 45 6 35V13L24 3Z"/><path d="M15 30c2.6-7.8 5.7-11.7 9-11.7 3.4 0 6.5 3.9 9 11.7M18 27h12"/><circle cx="24" cy="24" r="3"/></svg>
+</div>
+<div><h1>AI Trading Control</h1><p>Smart trading dashboard</p></div>
+</header>
+<main>
+<section id="login" class="card login-card">
+<div class="ai-orb" aria-hidden="true"><span>AI</span></div>
+<h2 id="authTitle">Welcome back</h2><p id="authSubtitle" class="login-subtitle">Sign in to your AI trading workspace.</p>
+<div class="auth-tabs" role="tablist">
+<button id="signinTab" type="button" class="active" data-mode="signin">Sign in</button>
+<button id="signupTab" type="button" data-mode="signup">Create account</button>
+</div>
+<form id="loginForm" novalidate>
+<details class="server-settings">
+<summary>Cloud Server URL</summary>
+<label for="serverUrl">Permanent HTTPS Server URL</label>
+<div class="input-wrap"><span class="input-icon" aria-hidden="true">◎</span><input id="serverUrl" type="url" placeholder="https://ai-trading-dashboard.onrender.com" autocomplete="url"></div>
+<button id="saveServerUrl" type="button" class="secondary">Save Server URL</button>
+<p id="serverUrlMsg" class="muted" role="status"></p>
+</details>
+<label for="loginIdentifier">Gmail or phone number</label>
+<div class="input-wrap"><span class="input-icon" aria-hidden="true">◎</span><input id="loginIdentifier" type="text" placeholder="name@gmail.com or +855..." autocomplete="username" required></div>
+<label for="password">Password</label>
+<div class="input-wrap"><span class="input-icon" aria-hidden="true">●</span><input id="password" type="password" placeholder="Enter password" autocomplete="current-password" required><button id="passwordToggle" type="button" aria-label="Show password">Show</button></div>
+<button id="forgotButton" type="button" class="text-button">Forgot password?</button>
+<button id="loginBtn" type="submit">Sign in securely</button>
+</form>
+<form id="registerForm" hidden novalidate>
+<label for="registerIdentifier">Gmail or phone number</label>
+<div class="input-wrap"><span class="input-icon" aria-hidden="true">◎</span><input id="registerIdentifier" type="text" placeholder="name@gmail.com or +855..." autocomplete="username" required></div>
+<label for="registerPassword">Create password</label>
+<div class="input-wrap"><span class="input-icon" aria-hidden="true">●</span><input id="registerPassword" type="password" placeholder="At least 8 characters" autocomplete="new-password" required></div>
+<label for="registerConfirm">Confirm password</label>
+<div class="input-wrap"><span class="input-icon" aria-hidden="true">●</span><input id="registerConfirm" type="password" placeholder="Repeat password" autocomplete="new-password" required></div>
+<button id="registerBtn" type="submit">Create account</button>
+</form>
+<form id="resetRequestForm" hidden novalidate>
+<p class="login-subtitle">We'll send a 6-digit verification code to your Gmail or phone.</p>
+<label for="resetIdentifier">Gmail or phone number</label>
+<div class="input-wrap"><span class="input-icon" aria-hidden="true">◎</span><input id="resetIdentifier" type="text" placeholder="name@gmail.com or +855..." autocomplete="username" required></div>
+<button id="resetRequestBtn" type="submit">Send verification code</button>
+<button id="backToSignin" type="button" class="text-button">Back to sign in</button>
+</form>
+<form id="resetConfirmForm" hidden novalidate>
+<p class="login-subtitle">Enter the code sent to your Gmail or phone and choose a new password.</p>
+<label for="resetCode">6-digit code</label>
+<div class="input-wrap"><span class="input-icon" aria-hidden="true">#</span><input id="resetCode" type="text" inputmode="numeric" maxlength="6" placeholder="000000" required></div>
+<label for="resetPassword">New password</label>
+<div class="input-wrap"><span class="input-icon" aria-hidden="true">●</span><input id="resetPassword" type="password" placeholder="At least 8 characters" autocomplete="new-password" required></div>
+<button id="resetConfirmBtn" type="submit">Update password</button>
+</form>
+<p id="loginError" class="error" role="alert"></p>
+</section>
+<div id="dashboard" hidden>
+<section class="card status-grid">
+<div><small>Server</small><strong id="serverStatus">—</strong></div>
+<div><small>MT5 Bridge</small><strong id="bridgeStatus">—</strong></div>
+<div><small>Queued orders</small><strong id="queueStatus">0</strong></div>
+<div><small>Trading mode</small><strong id="modeStatus">DEMO ONLY</strong></div>
+</section>
+<section class="card">
+<h2>ការកំណត់ Trading</h2>
+<label>Symbol<input id="symbol" value="XAUUSDm"></label>
+<div class="two"><label>Lot Size<input id="lot" type="number" min=".01" max="1" step=".01" value=".01"></label>
+<label>Max Daily Loss ($)<input id="loss" type="number" min="1" value="20"></label></div>
+<div class="two"><label>Stop Loss (points)<input id="sl" type="number" min="50" value="500"></label>
+<label>Take Profit (points)<input id="tp" type="number" min="50" value="1000"></label></div>
+<button id="saveBtn">រក្សាទុកការកំណត់</button><p id="settingsMsg" class="muted"></p>
+</section>
+<section class="card">
+<h2>ការគ្រប់គ្រង Bot</h2>
+<p class="warning">AI auto mode uses the configured AI provider and market feed. Live trading is enabled only after Demo testing and explicit live confirmation.</p>
+<button id="autoBtn" class="secondary">Auto mode: OFF</button>
+<h3>ការបញ្ជាទិញសាកល្បង</h3>
+<p class="muted">ប៊ូតុងខាងក្រោមត្រូវបានបិទជាលំនាំដើម ព្រោះ Server ត្រូវការ ALLOW_LIVE_TRADING=true។</p>
+<div class="two"><button id="buyBtn" disabled>BUY (disabled)</button><button id="sellBtn" disabled class="danger">SELL (disabled)</button></div>
+<label class="check"><input id="demoConfirm" type="checkbox"> ខ្ញុំបានសាកល្បងលើ Demo និងយល់ពីហានិភ័យ</label>
+<label class="check"><input id="liveConfirm" type="checkbox"> ខ្ញុំយល់ថាការប្រើគណនីពិតអាចបាត់បង់ប្រាក់</label>
+</section>
+<section class="card">
+<h2>AI Analysis</h2>
+<div class="status-grid">
+<div><small>AI/API</small><strong id="aiStatus">—</strong></div>
+<div><small>Signal</small><strong id="aiSignal">—</strong></div>
+</div>
+<p id="aiReason" class="muted">មិនទាន់មានការវិភាគ</p>
+<button id="analyzeBtn" class="secondary">Analyze current market</button>
+</section>
+<section class="card"><div class="row"><h2>ប្រវត្តិប្រព័ន្ធ</h2><button id="refreshBtn" class="small secondary">Refresh</button></div><div id="logs" class="logs">មិនទាន់មានទិន្នន័យ</div></section>
+<button id="logoutBtn" class="secondary">Logout</button>
+</div>
+</main>
+<footer>AI Trading Dashboard • មិនធានាប្រាក់ចំណេញ</footer>
+<script src="/app.js"></script>
+</body></html>
