@@ -138,6 +138,12 @@ Quick Cloudflare tunnel (`trycloudflare.com`) សម្រាប់សាកល�
 - បន្ទាប់ពី EA បាន report market និង Dashboard `MT5 Bridge` បង្ហាញ `connected`, ទើប enable `ALLOW_LIVE_TRADING=true` និង `ALLOW_AI_LIVE_TRADING=true` ក្នុង Render Environment។
 - `AI_AUTO_ENABLED=false` ត្រូវទុក false រហូតដល់អ្នកចង់ enable auto mode ដោយ explicit។
 
+### Dashboard account និង Demo trading
+- អ្នកប្រើអាចបង្កើត Gmail/Phone account ដោយខ្លួនឯងតាម tab `Create account`។
+- Account ត្រូវបានរក្សាទុកក្នុង PostgreSQL នៅ Render ដើម្បីមិនបាត់ពេល restart/deploy។
+- Demo trading អាចប្រើបានដោយ `DEMO_TRADING_ENABLED=true`។ គ្មាន live money ត្រូវបានបញ្ជូន។
+- Live real-money trading នៅតែត្រូវការ `ALLOW_LIVE_TRADING=true`, MT5 bridge connected និង explicit live confirmation។
+
 ### កែ Error 1033 និងប្រើទូរស័ព្ទពេលបិទ PC
 - Quick tunnel `*.trycloudflare.com` មិនមែន server ប្រើ 24/7; វាបិទនៅពេល PC/tunnel បិទ។
 - Deploy project ទៅ Render ដោយប្រើ `render.yaml` ហើយកំណត់ secrets នៅ Render dashboard។

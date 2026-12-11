@@ -402,11 +402,19 @@ app.post("/api/login", loginRateLimit, async (req, res) => {
   const identifierInput = req.body && (req.body.identifier || req.body.username);
   const password = req.body && (req.body.password || req.body.code);
   let account = null;
+  let identifier = null;
   try {
-    const identifier = normalizeIdentifier(identifierInput);
-    account = (await loadAccounts()).find(item => item.identifier === identifier.value);
-  } catch {
-    account = null;
+    identifier = normalizeIdentifier(identifierInput);
+  } catch (error) {
+    identifier = null;
+  }
+  if (identifier) {
+    try {
+      account = (await loadAccounts()).find(item => item.identifier === identifier.value);
+    } catch (error) {
+      console.error("Account lookup failed:", error.message);
+      return res.status(503).json({ error: "Account storage unavailable" });
+    }
   }
   const legacy = identifierInput === LOGIN_USERNAME && safeEqual(password, ACCESS_CODE);
   if ((!account || !verifyPassword(password, account)) && !legacy)
